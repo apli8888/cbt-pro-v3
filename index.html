@@ -6963,5 +6963,119 @@
     }
 
   </script>
+<!-- ===== MODUL TAMPILAN & FUNGSI ASESMEN 2026 (frontend saja, backend cbt_api tidak diubah) ===== -->
+<style>
+  .tka-toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:-6px 0 16px;padding:8px 10px;background:var(--bg-body);border-radius:10px;font-size:12.5px}
+  .tka-toolbar button{border:1px solid var(--border);background:#fff;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer}
+  .tka-toolbar button.on{background:var(--primary);color:#fff;border-color:var(--primary)}
+  .tka-sum{margin-left:auto;display:flex;gap:10px;font-weight:700}
+  .tka-sum span{padding:3px 8px;border-radius:6px}
+  .tka-split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+  .tka-stimulus{background:#f8fafc;border:1px solid var(--border);border-left:4px solid var(--primary);border-radius:10px;padding:16px;max-height:65vh;overflow:auto;white-space:pre-line;line-height:1.75}
+  .tka-stimulus h4{font-size:12px;letter-spacing:.06em;color:var(--primary);margin-bottom:8px}
+  @media (max-width:900px){.tka-split{grid-template-columns:1fr}.tka-stimulus{max-height:none}}
+  body.tka-fs-1 #examRunnerView .question-stage{font-size:17px}
+  body.tka-fs-1 #runnerQuestionText{font-size:17.5px!important}
+  body.tka-fs-2 #examRunnerView .question-stage{font-size:19px}
+  body.tka-fs-2 #runnerQuestionText{font-size:20px!important}
+  body.tka-contrast #examRunnerView .question-stage{background:#000;color:#fff}
+  body.tka-contrast #examRunnerView .tka-stimulus{background:#111;color:#fff}
+</style>
+<script>
+(function(){
+  const TYPE_2026 = {
+    PG:'PILIHAN GANDA',
+    PGK:'PILIHAN GANDA KOMPLEKS (pilih lebih dari satu)',
+    BENAR_SALAH:'PILIHAN GANDA KOMPLEKS KATEGORI (Benar/Salah tiap pernyataan)',
+    MENJODOHKAN:'MENJODOHKAN',
+    ESSAY:'URAIAN'
+  };
+  const store = (k,v)=>{try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){}};
+  let fs = +(store('TKA_FS')||0), contrast = store('TKA_HC')==='1';
+  function applyPrefs(){
+    document.body.classList.remove('tka-fs-1','tka-fs-2');
+    if(fs) document.body.classList.add('tka-fs-'+fs);
+    document.body.classList.toggle('tka-contrast', contrast);
+    document.querySelectorAll('[data-tka-fs]').forEach(b=>b.classList.toggle('on', +b.dataset.tkaFs===fs));
+    const hc=document.getElementById('tkaHc'); if(hc) hc.classList.toggle('on',contrast);
+  }
+  function ensureToolbar(){
+    if(document.getElementById('tkaToolbar')) return;
+    const stage=document.querySelector('#examRunnerView .question-stage'); if(!stage) return;
+    const bar=document.createElement('div'); bar.id='tkaToolbar'; bar.className='tka-toolbar';
+    bar.innerHTML='Ukuran huruf: <button data-tka-fs="0">A</button><button data-tka-fs="1">A+</button><button data-tka-fs="2">A++</button>'+
+      '<button id="tkaHc" title="Kontras tinggi"><i class="fa-solid fa-circle-half-stroke"></i></button>'+
+      '<div class="tka-sum"><span id="tkaS1" style="background:var(--success-light);color:var(--success)">0</span><span id="tkaS2" style="background:var(--warning-light);color:var(--warning)">0</span><span id="tkaS3" style="background:var(--danger-light);color:var(--danger)">0</span></div>';
+    stage.insertBefore(bar, stage.children[1]);
+    bar.addEventListener('click',e=>{
+      const b=e.target.closest('button'); if(!b) return;
+      if(b.dataset.tkaFs!==undefined){fs=+b.dataset.tkaFs;store('TKA_FS',fs);} else {contrast=!contrast;store('TKA_HC',contrast?'1':'0');}
+      applyPrefs();
+    });
+    applyPrefs();
+  }
+  function counts(){
+    const r=STATE.examRunner||{}, qs=r.questions||[]; let a=0,d=0,e=0;
+    qs.forEach(q=>{const s=(r.answers||{})[q.QuestionID]; const f=s&&isAnswerFilled(s.answer);
+      if(s&&s.isDoubt) d++; if(f) a++; else e++;});
+    return {a,d,e};
+  }
+  function updateSummary(){
+    const c=counts(), s=(id,t)=>{const el=document.getElementById(id); if(el) el.textContent=t;};
+    s('tkaS1','Dijawab '+c.a); s('tkaS2','Ragu '+c.d); s('tkaS3','Kosong '+c.e);
+  }
+  // Stimulus bersama: tulis [STIMULUS] teks/gambar bacaan [/STIMULUS] di awal teks soal
+  function splitStimulus(){
+    const box=document.getElementById('runnerQuestionText'); if(!box) return;
+    const html=box.innerHTML, m=html.match(/\[STIMULUS\]([\s\S]*?)\[\/STIMULUS\]/i);
+    const wrap=document.getElementById('tkaSplit');
+    if(!m){ if(wrap){ wrap.parentNode.insertBefore(box,wrap); wrap.parentNode.insertBefore(document.getElementById('runnerAnswerOptionsArea'),wrap); wrap.remove(); } return; }
+    box.innerHTML=html.replace(m[0],'').replace(/^(\s|<br\s*\/?>)+/i,'');
+    let w=wrap;
+    if(!w){
+      w=document.createElement('div'); w.id='tkaSplit'; w.className='tka-split';
+      w.innerHTML='<div class="tka-stimulus" id="tkaStim"></div><div id="tkaQCol"></div>';
+      box.parentNode.insertBefore(w,box);
+      const col=w.querySelector('#tkaQCol');
+      col.appendChild(box); col.appendChild(document.getElementById('runnerQuestionImageBox')); col.appendChild(document.getElementById('runnerAnswerOptionsArea'));
+    }
+    document.getElementById('tkaStim').innerHTML='<h4>STIMULUS / BACAAN</h4>'+m[1];
+    document.getElementById('tkaStim').scrollTop=0;
+  }
+  const wrap=(name,after)=>{const o=window[name]; if(typeof o!=='function') return; window[name]=function(){const r=o.apply(this,arguments); try{after.apply(this,arguments);}catch(e){console.warn(e);} return r;};};
+  wrap('renderCurrentExamQuestion',function(){
+    ensureToolbar(); splitStimulus(); updateSummary();
+    const q=STATE.examRunner.questions[STATE.examRunner.currentIndex], b=document.getElementById('runnerQTypeBadge');
+    if(q&&b&&TYPE_2026[q.QuestionType]) b.textContent=TYPE_2026[q.QuestionType];
+    if(typeof renderMathJax==='function') renderMathJax();
+  });
+  wrap('renderExamNavGrid',updateSummary);
+  wrap('handleToggleDoubtCurrentQuestion',updateSummary);
+  wrap('triggerAutoSaveAnswer',updateSummary);
+  // Konfirmasi ringkas sebelum mengumpulkan
+  const oFinish=window.confirmFinishExam;
+  if(typeof oFinish==='function') window.confirmFinishExam=function(){
+    const c=counts();
+    if((c.e||c.d) && !confirm(`Masih ada ${c.e} soal kosong dan ${c.d} soal ragu-ragu.\nTetap lanjut ke proses pengumpulan?`)) return;
+    return oFinish.apply(this,arguments);
+  };
+  // Navigasi keyboard ← → (tidak aktif saat mengetik)
+  document.addEventListener('keydown',e=>{
+    const v=document.getElementById('examRunnerView'); if(!v||v.classList.contains('hidden')) return;
+    if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||e.target.isContentEditable) return;
+    if(e.key==='ArrowRight'){e.preventDefault();navigateExamQuestion(1);}
+    if(e.key==='ArrowLeft'){e.preventDefault();navigateExamQuestion(-1);}
+  });
+  // Tombol sisip stimulus di editor soal guru
+  wrap('openQuestionModal',function(){
+    const ta=document.getElementById('mdlQText'); if(!ta||document.getElementById('tkaStimBtn')) return;
+    const b=document.createElement('button'); b.type='button'; b.id='tkaStimBtn'; b.className='btn btn-outline btn-sm'; b.style.margin='0 0 6px';
+    b.innerHTML='<i class="fa-solid fa-book-open"></i> Sisipkan Stimulus (teks bacaan bersama)';
+    b.onclick=()=>insertQuestionHtml('[STIMULUS]\nTulis teks bacaan / data / grafik di sini.\n[/STIMULUS]\n');
+    ta.parentNode.insertBefore(b,ta);
+  });
+})();
+</script>
+
 </body>
 </html>
